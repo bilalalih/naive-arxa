@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bilalalih/arxavit/core"
+	"github.com/bilalalih/naive_arva/core"
 )
 
 type CLI struct {

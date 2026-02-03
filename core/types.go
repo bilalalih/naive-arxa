@@ -74,5 +74,5 @@ type Stack struct {
 
 type HostAdapter interface {
 	Observe() Observation
-	Act(actions []Proposal) (toolOutputs []*HeapItem, err error)
+	Act(actions []Proposal) ([]*HeapItem, error)
 }

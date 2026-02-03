@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/bilalalih/arxavit/core"
+	"github.com/bilalalih/naive_arva/core"
 )
 
 type Evaluator struct {
@@ -16,7 +16,12 @@ type Evaluator struct {
 	lastConf float64
 }
 
-func (e *Evaluator) LastConfidence() float64 { return e.lastConf }
+func (e *Evaluator) LastConfidence() float64 {
+	if e.lastConf == 0 {
+		return 1.0
+	}
+	return e.lastConf
+}
 
 func (e *Evaluator) Score(proposals []core.Proposal, goal core.Goal, obs core.Observation) ([]core.Proposal, float64, float64) {
 	type ps struct {

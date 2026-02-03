@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bilalalih/arxavit/core"
+	"github.com/bilalalih/naive_arva/core"
 )
 
 // ToolHost wraps a HostAdapter: it observes through the inner adapter,
@@ -34,11 +34,12 @@ func New(inner core.HostAdapter) *ToolHost {
 		Inner:   inner,
 		Timeout: 20 * time.Second,
 		Allowlist: map[string]CmdSpec{
-			"ls":      {Bin: "ls", Args: nil},
-			"cat":     {Bin: "cat", Args: nil},
-			"grep":    {Bin: "grep", Args: nil},
-			"go_test": {Bin: "go", Args: []string{"test"}},
-			"go_vet":  {Bin: "go", Args: []string{"vet"}},
+			"ls":       {Bin: "ls", Args: nil},
+			"cat":      {Bin: "cat", Args: nil},
+			"grep":     {Bin: "grep", Args: nil},
+			"go_test":  {Bin: "go", Args: []string{"test"}},
+			"go_vet":   {Bin: "go", Args: []string{"vet"}},
+			"go_build": {Bin: "go", Args: []string{"build"}},
 		},
 	}
 }
@@ -52,22 +53,38 @@ func (t *ToolHost) Act(actions []core.Proposal) ([]*core.HeapItem, error) {
 	_, _ = t.Inner.Act(actions)
 
 	outs := []*core.HeapItem{}
+
+	ran := 0
 	for _, p := range actions {
 		if p.Type != core.PropToolCall {
 			continue
 		}
+		if ran >= 1 {
+			break
+		}
+		ran++
 		item, err := t.runTool(p.ToolName, p.ToolArgs)
+
 		if err != nil {
-			outs = append(outs, &core.HeapItem{
+			errItem := &core.HeapItem{
 				Type:       core.ItemToolOut,
-				Title:      fmt.Sprintf("tool_error: %s", p.ToolName),
+				Title:      fmt.Sprintf("tool_error: %s %v", p.ToolName, p.ToolArgs),
 				Text:       err.Error(),
 				Tags:       []string{"tool", "error", p.ToolName},
-				Importance: 0.55,
-			})
+				Importance: 0.60,
+			}
+			outs = append(outs, errItem)
+
+			fmt.Printf("\n[toolhost] ERROR %s %v\n", p.ToolName, p.ToolArgs)
+			fmt.Println(trim(err.Error(), 800))
 			continue
 		}
+
 		outs = append(outs, item)
+
+		// ✅ Print tool output so you can see it live
+		fmt.Printf("\n[toolhost] OK %s %v\n", p.ToolName, p.ToolArgs)
+		fmt.Println(trim(item.Text, 800))
 	}
 	return outs, nil
 }
@@ -81,12 +98,18 @@ func (t *ToolHost) runTool(toolName string, args []string) (*core.HeapItem, erro
 	// Basic argument sanitization (v0)
 	// You can tighten this further by tool-specific validation.
 	for _, a := range args {
-		if strings.Contains(a, "..") {
-			return nil, errors.New("refusing args containing '..' (path traversal guard)")
+		if strings.Contains(a, "../") || strings.Contains(a, `..\`) {
+			return nil, errors.New("refusing path traversal (../ or ..\\)")
 		}
+
 		if strings.ContainsAny(a, ";|&`$") {
 			return nil, errors.New("refusing suspicious shell metacharacters")
 		}
+
+		if strings.HasPrefix(a, "/") || (len(a) >= 2 && a[1] == ':') {
+			return nil, errors.New("refusing absolute paths")
+		}
+
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), t.Timeout)
@@ -133,4 +156,11 @@ func (t *ToolHost) runTool(toolName string, args []string) (*core.HeapItem, erro
 		Tags:       []string{"tool", "output", toolName},
 		Importance: imp,
 	}, nil
+}
+func trim(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n]) + "…"
 }

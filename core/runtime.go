@@ -1,6 +1,9 @@
 package core
 
-import "math"
+import (
+	"fmt"
+	"math"
+)
 
 type StackBuilder interface {
 	BuildStack(heap *Heap, obs Observation, goals []Goal, maxFrames int) Stack
@@ -78,12 +81,19 @@ func (rt *Runtime) Tick() {
 	// 6) Commit trace
 	rt.Committer.Commit(rt.Heap, goal, obs, ranked)
 
-	// 7) Act (tool calls), store tool outputs back into heap
-	toolOuts, _ := rt.Host.Act(ranked)
-	for _, out := range toolOuts {
-		rt.Heap.Put(out)
+	toolOuts, err := rt.Host.Act(ranked)
+	if err != nil {
+		rt.Heap.Put(&HeapItem{
+			Type:       ItemToolOut,
+			Title:      "host_act_error",
+			Text:       err.Error(),
+			Tags:       []string{"host", "error"},
+			Importance: 0.6,
+		})
 	}
 
-	// 8) Flush stack each cycle
-	rt.Stack.Flush()
+	for _, out := range toolOuts {
+		rt.Heap.Put(out)
+		fmt.Println("[heap] stored:", out.Title)
+	}
 }

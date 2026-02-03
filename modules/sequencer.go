@@ -5,7 +5,7 @@ import (
 	"math/rand"
 	"strings"
 
-	"github.com/bilalalih/arxavit/core"
+	"github.com/bilalalih/naive_arva/core"
 )
 
 const (
@@ -85,21 +85,22 @@ func (s *Sequencer) chaotic(heap *core.Heap, stack *core.Stack, obs core.Observa
 	// Controlled exploration: suggest a probe tool call
 	probe := core.Proposal{
 		Type:        core.PropToolCall,
-		Title:       "Probe: search for relevant lines",
-		Details:     "Use grep to find likely relevant parts (broad).",
-		ToolName:    "grep",
-		ToolArgs:    []string{"-RIn", "TODO|FIXME|error|fail", "."},
+		Title:       "Probe: list files",
+		Details:     "Get visibility of project structure.",
+		ToolName:    "ls",
+		ToolArgs:    []string{"-la"},
 		Confidence:  0.45,
 		EntropyCost: 0.35,
 	}
 
 	return []core.Proposal{
-		{Type: core.PropRetrieve, Title: "Expand context", Details: "Increase diversity of retrieved heap items.", Confidence: 0.45, EntropyCost: 0.35},
-		{Type: core.PropPlan, Title: "Chaotic plan", Details: "Run a probe to reduce uncertainty; then return to ordered.", Confidence: 0.50, EntropyCost: 0.30},
+		{Type: core.PropPlan, Title: "step (chaotic)", Details: "...", Confidence: 0.50, EntropyCost: 0.30},
+		{Type: core.PropRetrieve, Title: "Expand context (chaotic)", Details: "...", Confidence: 0.45, EntropyCost: 0.35},
 		probe,
-		{Type: core.PropVerify, Title: "Verify uncertainty drop", Details: "Did we obtain a clearer error/constraint?", Confidence: 0.50, EntropyCost: 0.10},
-		{Type: core.PropCommit, Title: "Commit discoveries", Details: "Store new constraints/errors as facts/traces.", Confidence: 0.60, EntropyCost: 0.10},
+		{Type: core.PropVerify, Title: "Check uncertainty decreased", Details: "...", Confidence: 0.50, EntropyCost: 0.10},
+		{Type: core.PropCommit, Title: "Commit discoveries", Details: "...", Confidence: 0.60, EntropyCost: 0.10},
 	}
+
 }
 
 func orderedVerify(g core.Goal) string {
